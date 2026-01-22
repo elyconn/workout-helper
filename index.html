@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Workout Tracker</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { 
+      height: 100%; 
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0a0a0f;
+      color: #fff;
+      overflow: hidden;
+      touch-action: manipulation;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .screen { 
+      display: none; 
+      flex-direction: column; 
+      height: 100%; 
+      padding: 20px; 
+      padding-top: max(20px, env(safe-area-inset-top));
+      padding-bottom: max(20px, env(safe-area-inset-bottom));
+    }
+    .screen.active { display: flex; }
+    
+    /* Workout Selection */
+    #selectScreen { justify-content: center; gap: 20px; }
+    .title { font-size: 2rem; font-weight: 700; text-align: center; margin-bottom: 20px; }
+    .subtitle { font-size: 1.1rem; color: #888; text-align: center; margin-bottom: 30px; }
+    .workout-btn {
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      border: 2px solid #00d4ff;
+      border-radius: 16px;
+      padding: 24px;
+      color: #fff;
+      font-size: 1.3rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: left;
+    }
+    .workout-btn:active { transform: scale(0.98); background: #16213e; }
+    .workout-btn span { display: block; font-size: 0.9rem; color: #00d4ff; margin-top: 8px; font-weight: 400; }
+
+    /* Exercise Screen */
+    #exerciseScreen { justify-content: space-between; }
+    .progress-bar { 
+      height: 6px; 
+      background: #1a1a2e; 
+      border-radius: 3px; 
+      overflow: hidden;
+      margin-bottom: 15px;
+    }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #00d4ff, #00ff88); transition: width 0.3s; }
+    .exercise-header { text-align: center; }
+    .exercise-num { font-size: 0.9rem; color: #00d4ff; margin-bottom: 8px; }
+    .exercise-name { font-size: 2.4rem; font-weight: 700; margin-bottom: 16px; line-height: 1.2; }
+    .exercise-notes { 
+      background: #1a1a2e; 
+      border-radius: 12px; 
+      padding: 20px; 
+      font-size: 1.2rem; 
+      color: #ccc; 
+      line-height: 1.6;
+      max-height: 28vh;
+      overflow-y: auto;
+      text-align: left;
+    }
+    .exercise-notes strong { color: #00d4ff; }
+
+    /* Counter Area */
+    .counter-area { text-align: center; flex: 1; display: flex; flex-direction: column; justify-content: center; }
+    .set-indicator { font-size: 1.1rem; color: #00ff88; margin-bottom: 10px; }
+    .rep-display { font-size: 5rem; font-weight: 800; color: #fff; line-height: 1; }
+    .rep-label { font-size: 1.2rem; color: #888; margin-top: 5px; }
+    .timer-display { 
+      font-size: 4rem; 
+      font-weight: 700; 
+      color: #00d4ff; 
+      margin-top: 20px;
+      min-height: 80px;
+    }
+    .timer-display.warning { color: #ffaa00; }
+    .timer-display.final { color: #ff4444; }
+
+    /* Buttons */
+    .btn-area { display: flex; flex-direction: column; gap: 12px; }
+    .btn {
+      border: none;
+      border-radius: 16px;
+      padding: 28px;
+      font-size: 1.5rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: linear-gradient(135deg, #00d4ff 0%, #00ff88 100%); color: #000; }
+    .btn-danger { background: linear-gradient(135deg, #ff4444 0%, #ff6b6b 100%); color: #fff; }
+    .btn-secondary { background: #1a1a2e; color: #fff; border: 2px solid #333; }
+    .btn-next { background: linear-gradient(135deg, #00ff88 0%, #00d4ff 100%); color: #000; }
+    .btn:disabled { opacity: 0.4; transform: none; }
+    
+    .btn-row { display: flex; gap: 12px; }
+    .btn-row .btn { flex: 1; padding: 24px 16px; font-size: 1.2rem; }
+
+    /* Complete Screen */
+    #completeScreen { justify-content: center; align-items: center; text-align: center; gap: 30px; }
+    .complete-icon { font-size: 5rem; }
+    .complete-title { font-size: 2.5rem; font-weight: 800; color: #00ff88; }
+    .complete-sub { font-size: 1.2rem; color: #888; }
+
+    /* Swipe hint */
+    .swipe-hint { 
+      text-align: center; 
+      color: #555; 
+      font-size: 0.9rem; 
+      margin-top: 15px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Workout Selection Screen -->
+  <div id="selectScreen" class="screen active">
+    <div>
+      <div class="title">🏋️ Workout Tracker</div>
+      <div class="subtitle">Select a workout to begin</div>
+    </div>
+    <div id="workoutList"></div>
+  </div>
+
+  <!-- Exercise Screen -->
+  <div id="exerciseScreen" class="screen">
+    <div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="exercise-header">
+        <div class="exercise-num" id="exerciseNum"></div>
+        <div class="exercise-name" id="exerciseName"></div>
+        <div class="exercise-notes" id="exerciseNotes"></div>
+      </div>
+    </div>
+    <div class="counter-area">
+      <div class="set-indicator" id="setIndicator"></div>
+      <div class="rep-display"><span id="currentRep">0</span> / <span id="totalReps">10</span></div>
+      <div class="rep-label">REPS</div>
+      <div class="timer-display" id="timerDisplay"></div>
+    </div>
+    <div class="btn-area">
+      <button class="btn btn-primary" id="startBtn">Start Rep</button>
+      <button class="btn btn-danger" id="stopBtn" style="display:none;">Done</button>
+      <button class="btn btn-next" id="nextBtn" style="display:none;">Next Exercise →</button>
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="skipBtn">Skip</button>
+        <button class="btn btn-secondary" id="resetBtn">Reset</button>
+      </div>
+    </div>
+    <div class="swipe-hint">Swipe left for next exercise</div>
+  </div>
+
+  <!-- Complete Screen -->
+  <div id="completeScreen" class="screen">
+    <div class="complete-icon">🎉</div>
+    <div class="complete-title">Workout Complete!</div>
+    <div class="complete-sub">Great job crushing it today!</div>
+    <button class="btn btn-primary" onclick="location.reload()">Start New Workout</button>
+  </div>
+
+  <script>
+    // ===== WORKOUTS DATA =====
+    const WORKOUTS = [
+      {
+        id: 'knee-rehab',
+        name: 'Knee Rehab & Strength',
+        description: '8 exercises • ~25 min',
+        exercises: [
+          { name: 'Toe Curls', reps: 10, sets: 1, holdSeconds: 10, perSide: false, 
+            notes: 'Curl your toes down and grip, hold for 10 seconds each rep.' },
+          { name: 'Arch Lifts', reps: 10, sets: 1, holdSeconds: 10, perSide: false,
+            notes: 'Lift the arch of your foot while keeping toes and heel down. Hold 10 seconds.' },
+          { name: 'Banded Clamshells', reps: 15, sets: 2, holdSeconds: 0, perSide: true,
+            notes: '<strong>Band:</strong> Light/medium loop band above knees<br><strong>Focus:</strong> Hip control & tracking<br><strong>Rule:</strong> Slow movement, don\'t rotate hips back' },
+          { name: 'Terminal Knee Extensions (TKEs)', reps: 15, sets: 2, holdSeconds: 2, perSide: true,
+            notes: '<strong>Band:</strong> Medium/heavy band anchored behind knee<br><strong>Focus:</strong> Quad control & VMO<br><strong>Rule:</strong> Hold the lockout 2 seconds each rep' },
+          { name: 'Spanish Squat', reps: 15, sets: 3, holdSeconds: 0, perSide: false,
+            notes: '<strong>Band:</strong> Heavy band behind knees, anchored solidly<br><strong>Focus:</strong> Best quad builder with less knee irritation<br><strong>Rule:</strong> Stay in a range that feels solid, not sharp/pinchy<br><br><em>Alt: Wall Sit 3×30-45 sec if you can\'t do these</em>' },
+          { name: 'Step-Ups (Low Step)', reps: 10, sets: 3, holdSeconds: 0, perSide: true,
+            notes: '<strong>Weight:</strong> Bodyweight → 5-20 lb dumbbells<br><strong>Focus:</strong> Strength without deep bend<br><strong>Rule:</strong> Keep knee bend under ~90°' },
+          { name: 'Banded Hamstring Curls', reps: 17, sets: 3, holdSeconds: 0, perSide: false,
+            notes: '<strong>Band:</strong> Light for higher reps, heavy for harder<br><strong>Rule:</strong> Smooth control, no cramping or jerking' },
+          { name: 'Calf Raises', reps: 17, sets: 2, holdSeconds: 0, perSide: false,
+            notes: '<strong>Weight:</strong> Bodyweight or hold 10-25 lb dumbbells<br><strong>Reps:</strong> 15-20 per set' }
+        ]
+      }
+    ];
+
+    // ===== AUDIO =====
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function beep(freq = 800, duration = 150, type = 'sine') {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.value = 0.3;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration / 1000);
+      osc.stop(audioCtx.currentTime + duration / 1000);
+    }
+    function beepStart() { beep(600, 200); }
+    function beepTick() { beep(400, 100); }
+    function beepComplete() { beep(800, 150); setTimeout(() => beep(1000, 150), 160); }
+    function beepExerciseDone() { beep(600, 100); setTimeout(() => beep(800, 100), 120); setTimeout(() => beep(1000, 200), 240); }
+
+    // ===== STATE =====
+    let currentWorkout = null;
+    let exerciseIndex = 0;
+    let currentSet = 1;
+    let currentSide = 'left';
+    let currentRep = 0;
+    let timerInterval = null;
+    let holdTime = 0;
+    let isHolding = false;
+
+    // ===== DOM =====
+    const $ = id => document.getElementById(id);
+    const screens = { select: $('selectScreen'), exercise: $('exerciseScreen'), complete: $('completeScreen') };
+
+    function showScreen(name) {
+      Object.values(screens).forEach(s => s.classList.remove('active'));
+      screens[name].classList.add('active');
+    }
+
+    // ===== INIT =====
+    function init() {
+      const list = $('workoutList');
+      WORKOUTS.forEach(w => {
+        const btn = document.createElement('button');
+        btn.className = 'workout-btn';
+        btn.innerHTML = `${w.name}<span>${w.description}</span>`;
+        btn.onclick = () => startWorkout(w);
+        list.appendChild(btn);
+      });
+    }
+
+    function startWorkout(workout) {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      currentWorkout = workout;
+      exerciseIndex = 0;
+      showScreen('exercise');
+      loadExercise();
+    }
+
+    function loadExercise() {
+      const ex = currentWorkout.exercises[exerciseIndex];
+      currentSet = 1;
+      currentSide = ex.perSide ? 'left' : null;
+      currentRep = 0;
+      updateUI();
+    }
+
+    function updateUI() {
+      const ex = currentWorkout.exercises[exerciseIndex];
+      const total = currentWorkout.exercises.length;
+      
+      $('progressFill').style.width = `${((exerciseIndex) / total) * 100}%`;
+      $('exerciseNum').textContent = `Exercise ${exerciseIndex + 1} of ${total}`;
+      $('exerciseName').textContent = ex.name;
+      $('exerciseNotes').innerHTML = ex.notes;
+      
+      let setText = '';
+      if (ex.sets > 1) setText += `Set ${currentSet} of ${ex.sets}`;
+      if (ex.perSide) setText += (setText ? ' • ' : '') + (currentSide === 'left' ? '← Left Side' : 'Right Side →');
+      $('setIndicator').textContent = setText;
+      
+      $('currentRep').textContent = currentRep;
+      $('totalReps').textContent = ex.reps;
+      $('timerDisplay').textContent = '';
+      $('timerDisplay').className = 'timer-display';
+      
+      const allDone = isExerciseComplete();
+      $('startBtn').style.display = allDone ? 'none' : 'block';
+      $('stopBtn').style.display = 'none';
+      $('nextBtn').style.display = allDone ? 'block' : 'none';
+    }
+
+    function isExerciseComplete() {
+      const ex = currentWorkout.exercises[exerciseIndex];
+      if (currentRep < ex.reps) return false;
+      if (ex.perSide && currentSide === 'left') return false;
+      if (currentSet < ex.sets) return false;
+      return true;
+    }
+
+    function startRep() {
+      const ex = currentWorkout.exercises[exerciseIndex];
+      beepStart();
+      isHolding = true;
+      holdTime = 0;
+      
+      $('startBtn').style.display = 'none';
+      $('stopBtn').style.display = 'block';
+      
+      if (ex.holdSeconds > 0) {
+        holdTime = ex.holdSeconds;
+        updateTimerDisplay();
+        timerInterval = setInterval(() => {
+          holdTime--;
+          updateTimerDisplay();
+          if (holdTime <= 3 && holdTime > 0) beepTick();
+          if (holdTime <= 0) {
+            completeRep(true);
+          }
+        }, 1000);
+      } else {
+        $('timerDisplay').textContent = 'GO!';
+      }
+    }
+
+    function updateTimerDisplay() {
+      const display = $('timerDisplay');
+      display.textContent = holdTime > 0 ? holdTime : '';
+      display.className = 'timer-display';
+      if (holdTime <= 3 && holdTime > 0) display.classList.add('final');
+      else if (holdTime <= 5 && holdTime > 0) display.classList.add('warning');
+    }
+
+    function completeRep(autoStartNext = false) {
+      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+      isHolding = false;
+      beepComplete();
+      currentRep++;
+      
+      const ex = currentWorkout.exercises[exerciseIndex];
+      
+      if (currentRep >= ex.reps) {
+        // Set/side complete
+        if (ex.perSide && currentSide === 'left') {
+          currentSide = 'right';
+          currentRep = 0;
+        } else if (currentSet < ex.sets) {
+          currentSet++;
+          currentSide = ex.perSide ? 'left' : null;
+          currentRep = 0;
+        }
+      }
+      
+      updateUI();
+      
+      if (isExerciseComplete()) {
+        beepExerciseDone();
+      } else if (autoStartNext) {
+        // Auto-start next rep after 1 second pause
+        $('timerDisplay').textContent = '...';
+        setTimeout(() => {
+          if (!isExerciseComplete() && !isHolding) {
+            startRep();
+          }
+        }, 1000);
+      }
+    }
+
+    function nextExercise() {
+      exerciseIndex++;
+      if (exerciseIndex >= currentWorkout.exercises.length) {
+        showScreen('complete');
+        beepExerciseDone();
+      } else {
+        loadExercise();
+      }
+    }
+
+    function skipExercise() {
+      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+      nextExercise();
+    }
+
+    function resetExercise() {
+      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+      loadExercise();
+    }
+
+    // ===== EVENTS =====
+    $('startBtn').onclick = startRep;
+    $('stopBtn').onclick = completeRep;
+    $('nextBtn').onclick = nextExercise;
+    $('skipBtn').onclick = skipExercise;
+    $('resetBtn').onclick = resetExercise;
+
+    // Swipe support
+    let touchStartX = 0;
+    $('exerciseScreen').addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; });
+    $('exerciseScreen').addEventListener('touchend', e => {
+      const diff = touchStartX - e.changedTouches[0].clientX;
+      if (diff > 80 && isExerciseComplete()) nextExercise();
+    });
+
+    // Keyboard support
+    document.addEventListener('keydown', e => {
+      if (screens.exercise.classList.contains('active')) {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          if (isHolding) completeRep();
+          else if (!isExerciseComplete()) startRep();
+          else nextExercise();
+        }
+        if (e.code === 'ArrowRight' && isExerciseComplete()) nextExercise();
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>
